@@ -368,7 +368,7 @@ body.side-collapsed .sideopen{display:inline-flex}
       <tr><td><code>sqrt(x)</code></td><td>radice quadrata</td><td><code>pow(b, e)</code></td><td>potenza b<sup>e</sup></td></tr>
       <tr><td><code>abs(x)</code></td><td>valore assoluto</td><td><code>round(x)</code></td><td>arrotonda all'intero</td></tr>
       <tr><td><code>floor(x)</code> / <code>ceil(x)</code></td><td>arrotonda per difetto / eccesso</td><td><code>int(x)</code> / <code>real(x)</code></td><td>converte in Intero / Reale</td></tr>
-      <tr><td><code>random(a, b)</code></td><td>intero casuale da a a b</td><td><code>len(s)</code></td><td>lunghezza di stringa o vettore</td></tr>
+      <tr><td><code>random(a, b)</code><br><code>random()</code></td><td>intero casuale da a a b<br>reale casuale tra 0 e 1 (1 escluso), come in JavaScript</td><td><code>len(s)</code></td><td>lunghezza di stringa o vettore</td></tr>
       <tr><td><code>min(a, b)</code> / <code>max(a, b)</code></td><td>minimo / massimo</td><td><code>sin cos tan</code></td><td>trigonometria (radianti)</td></tr>
     </table>
     <h3>Esecuzione</h3>
@@ -732,7 +732,9 @@ const BUILTINS = {
     return realRes(needNum(a, f));
   } },
   len: { n: 1, f: ([a]) => { if (a.t !== 'string') rerr('len() si usa con una stringa o con un vettore'); return { t: 'int', v: a.v.length }; } },
-  random: { n: 2, f: ([a, b], f) => {
+  // random() come in JavaScript: Reale tra 0 (incluso) e 1 (escluso); random(a, b): Intero da a a b
+  random: { n: [0, 2], f: ([a, b], f) => {
+    if (!a) return { t: 'real', v: Math.random() };
     if (a.t !== 'int' || b.t !== 'int') rerr('random(a, b) richiede due numeri interi');
     if (a.v > b.v) rerr(`In random(a, b) deve essere a ≤ b (hai scritto random(${a.v}, ${b.v}))`);
     return { t: 'int', v: a.v + Math.floor(Math.random() * (b.v - a.v + 1)) };
@@ -801,7 +803,11 @@ function createInterp(program, io) {
           const near = Object.keys(BUILTINS).find(k => k === n.name.toLowerCase());
           rerr(near ? `Funzione '${n.name}' sconosciuta: forse intendevi ${near}()?` : `Funzione '${n.name}' sconosciuta. Disponibili: ${Object.keys(BUILTINS).join(', ')}`);
         }
-        if (n.args.length !== B.n) rerr(`La funzione ${n.name}() richiede ${B.n} ${B.n === 1 ? 'argomento' : 'argomenti'}, ne hai scritti ${n.args.length}`);
+        const counts = [].concat(B.n);
+        if (!counts.includes(n.args.length)) {
+          const need = counts.map(c => c === 0 ? 'senza argomenti' : `con ${c} ${c === 1 ? 'argomento' : 'argomenti'}`).join(' oppure ');
+          rerr(`La funzione ${n.name}() va scritta ${need}, ne hai scritti ${n.args.length}`);
+        }
         if (n.name === 'len' && n.args[0].k === 'var') { const e = getVar(n.args[0].name); if (e.arr) return { t: 'int', v: e.vals.length }; }
         return B.f(n.args.map(ev), n.name);
       }
@@ -1238,6 +1244,7 @@ function inferType(n, vt) {
     case 'call':
       switch (n.name) {
         case 'sqrt': case 'pow': case 'sin': case 'cos': case 'tan': case 'real': return 'real';
+        case 'random': return n.args.length ? 'int' : 'real';
         case 'abs': return n.args[0] ? inferType(n.args[0], vt) : 'int';
         case 'min': case 'max': return n.args.some(a => inferType(a, vt) === 'real') ? 'real' : 'int';
         default: return 'int';
@@ -1285,6 +1292,7 @@ function genExprP(src, lang, vt, want) {
           case 'real': return [`Number(${a[0]})`, 10];
           case 'len': return [`${W(g(n.args[0]), 10)}.length`, 10];
           case 'random': {
+            if (!n.args.length) return ['Math.random()', 10];
             const [x, y] = n.args;
             const span = x && y && x.k === 'num' && y.k === 'num' ? String(y.v - x.v + 1) : `(${a[1]} - ${W(g(x), 6)} + 1)`;
             return [`Math.floor(Math.random() * ${span}) + ${W(g(x), 6)}`, 5];
