@@ -165,6 +165,10 @@ main{flex:1;display:flex;min-height:0}
 dialog{border:0;border-radius:14px;box-shadow:0 24px 60px rgba(15,23,42,.3);padding:0;max-width:calc(100vw - 32px);color:var(--text)}
 dialog::backdrop{background:rgba(15,23,42,.35)}
 .dlg{padding:18px 20px;width:520px;max-width:100%}
+.dlg-wide{width:720px}
+#importText{width:100%;min-height:300px;resize:vertical;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:13.5px;line-height:1.5;tab-size:4;outline:none}
+#importText:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+#importErr{display:block;color:var(--danger);font-size:13px;margin:6px 0 10px;min-height:0}
 .dlg-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
 .dlg-head svg.mini{width:40px;height:30px;flex:none;margin-top:2px}
 .dlg-head h2{margin:0;font-size:17px}
@@ -240,6 +244,7 @@ body.side-collapsed .sideopen{display:inline-flex}
   <div class="sep"></div>
   <button class="btn" id="btnNew" title="Nuovo programma"><span data-icon="new"></span><span class="lbl">Nuovo</span></button>
   <button class="btn" id="btnOpen" title="Apri un programma salvato (.flowlab) o un’immagine scaricata da FlowLab (Ctrl+O)"><span data-icon="open"></span><span class="lbl">Apri</span></button>
+  <button class="btn" id="btnImport" title="Crea il diagramma da codice JavaScript o pseudocodice"><span data-icon="import"></span><span class="lbl">Importa codice</span></button>
   <button class="btn" id="btnSave" title="Salva il programma sul computer (Ctrl+S)"><span data-icon="save"></span><span class="lbl">Salva</span></button>
   <div class="sep"></div>
   <button class="btn icon" id="btnUndo" title="Annulla (Ctrl+Z)"><span data-icon="undo"></span></button>
@@ -332,6 +337,26 @@ body.side-collapsed .sideopen{display:inline-flex}
   </form>
 </dialog>
 
+<dialog id="dlgImport">
+  <form id="importForm" class="dlg dlg-wide" novalidate>
+    <div class="dlg-head"><span id="importIcon"></span><div><h2>Importa codice</h2><p>Incolla un programma in JavaScript o in pseudocodice: diventa il diagramma. Il diagramma attuale viene sostituito (puoi tornare indietro con Annulla).</p></div></div>
+    <label class="fld"><span>Linguaggio</span>
+      <select id="importLang">
+        <option value="auto">Riconosci automaticamente</option>
+        <option value="js">JavaScript</option>
+        <option value="ps">Pseudocodice</option>
+        <option value="json">Sorgente FlowLab (da Copia sorgente)</option>
+      </select>
+    </label>
+    <textarea id="importText" spellcheck="false" aria-label="Codice da importare" placeholder="let n = parseInt(prompt(&quot;Inserisci un numero&quot;));&#10;if (n % 2 === 0) {&#10;    console.log(n + &quot; è pari&quot;);&#10;} else {&#10;    console.log(n + &quot; è dispari&quot;);&#10;}"></textarea>
+    <small class="err" id="importErr"></small>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="importCancel">Annulla</button>
+      <button type="submit" class="btn primary">Crea diagramma</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgImg">
   <div class="imgdlg">
     <div class="dlg-head"><div><h2>Copia l'immagine</h2><p>Il browser non permette la copia automatica da questa pagina. Fai <b>clic destro sull'immagine → "Copia immagine"</b>, oppure scaricala.</p></div></div>
@@ -382,6 +407,7 @@ body.side-collapsed .sideopen{display:inline-flex}
       <li>Il lavoro viene salvato automaticamente in questo browser. Con <b>Salva</b> scarichi un file <code>.flowlab</code> da riaprire con <b>Apri</b> (o trascinandolo nella pagina).</li>
       <li><b>Copia immagine</b> mette il diagramma negli appunti: incollalo con <kbd>Ctrl</kbd>+<kbd>V</kbd> in Word, Classroom, e-mail…</li>
       <li>Nella scheda <b>Traccia</b> del pannello laterale puoi scrivere la consegna dell'esercizio o degli appunti: il testo viene salvato insieme al programma e, quando apri un file che ne contiene uno, la scheda si apre da sola.</li>
+      <li><b>Importa codice</b> trasforma in diagramma un programma incollato in JavaScript o in pseudocodice (anche quello prodotto dalla scheda Codice). Le righe che non riesce a convertire diventano commenti segnati con ⚠.</li>
       <li><b>Copia sorgente</b> mette negli appunti il contenuto del file <code>.flowlab</code> (testo JSON).</li>
       <li><b>Scarica</b> salva l'immagine PNG o SVG. L'opzione <b>Bianco e nero</b> è comoda per le verifiche stampate. L'immagine scaricata contiene anche il diagramma: riaprila con <b>Apri</b> (o trascinandola nella pagina) per modificarlo.</li>
     </ul>
@@ -441,6 +467,7 @@ const ICONS = {
   cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 13h12l1-13"/><path d="M9 7V4h6v3"/>',
   code: '<path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/>',
+  import: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m10 13-2 2 2 2"/><path d="m14 13 2 2-2 2"/>',
   notes: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
@@ -2497,6 +2524,662 @@ async function openFile(file) {
     if (prog.notes.trim()) showTab('notes'); // c'è una traccia: la mostra subito
   } catch (e) { toast('Questo file non è un programma FlowLab valido'); }
 }
+/* =====================================================================
+   IMPORTA CODICE: JavaScript o pseudocodice → diagramma
+   ===================================================================== */
+const SUPPORTED_NOTE = '⚠ Non convertito: ';
+// letterale stringa del linguaggio di FlowLab (non ha sequenze di escape)
+function strLit(v) {
+  if (!v.includes('"')) return `"${v}"`;
+  if (!v.includes("'")) return `'${v}'`;
+  return `"${v.replace(/"/g, "'")}"`;
+}
+function jsTokenize(src) {
+  const toks = [];
+  let i = 0, line = 1;
+  const unesc = ch => ({ n: ' ', t: ' ', r: '' }[ch] ?? ch);
+  const push = (t, v) => toks.push({ t, v, line });
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '\n') { line++; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '/' && src[i + 1] === '/') {
+      let j = src.indexOf('\n', i); if (j < 0) j = src.length;
+      push('comment', src.slice(i + 2, j).trim()); i = j; continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      let j = src.indexOf('*/', i + 2); if (j < 0) j = src.length;
+      const body = src.slice(i + 2, j);
+      push('comment', body.split('\n').map(l => l.replace(/^\s*\*?\s?/, '')).join('\n').trim());
+      line += (body.match(/\n/g) || []).length; i = j + 2; continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+      let j = i; while (j < src.length && /[0-9.]/.test(src[j])) j++;
+      push('num', src.slice(i, j)); i = j; continue;
+    }
+    if (/[A-Za-z_$À-ſ]/.test(c)) {
+      let j = i; while (j < src.length && /[\w$À-ſ]/.test(src[j])) j++;
+      push('id', src.slice(i, j)); i = j; continue;
+    }
+    if (c === '"' || c === "'") {
+      let j = i + 1, s = '';
+      while (j < src.length && src[j] !== c && src[j] !== '\n') {
+        if (src[j] === '\\' && j + 1 < src.length) { s += unesc(src[j + 1]); j += 2; } else s += src[j++];
+      }
+      push('str', s); i = j + 1; continue;
+    }
+    if (c === '`') {
+      const parts = []; let j = i + 1, s = '';
+      while (j < src.length && src[j] !== '`') {
+        if (src[j] === '\\') { s += unesc(src[j + 1] || ''); j += 2; continue; }
+        if (src[j] === '$' && src[j + 1] === '{') {
+          parts.push({ s }); s = '';
+          let depth = 1, k = j + 2;
+          while (k < src.length) { if (src[k] === '{') depth++; else if (src[k] === '}' && !--depth) break; k++; }
+          parts.push({ e: src.slice(j + 2, k) }); j = k + 1; continue;
+        }
+        if (src[j] === '\n') line++;
+        s += src[j++];
+      }
+      parts.push({ s }); push('tpl', parts); i = j + 1; continue;
+    }
+    const op = ['===', '!==', '**=', '==', '!=', '<=', '>=', '&&', '||', '++', '--', '+=', '-=', '*=', '/=', '%=', '=>', '**'].find(o => src.startsWith(o, i));
+    if (op) { push('op', op); i += op.length; continue; }
+    push('op', c); i++;
+  }
+  return toks;
+}
+const isOp = (t, v) => !!t && t.t === 'op' && t.v === v;
+const isId = (t, v) => !!t && t.t === 'id' && (v === undefined || t.v === v);
+// indice della parentesi che chiude quella in posizione i
+function matchClose(ts, i) {
+  const open = ts[i].v, close = { '(': ')', '[': ']', '{': '}' }[open];
+  for (let d = 0, k = i; k < ts.length; k++) {
+    if (isOp(ts[k], open)) d++;
+    else if (isOp(ts[k], close) && !--d) return k;
+  }
+  return -1;
+}
+// divide una lista di token sulle virgole di primo livello
+function splitArgs(ts) {
+  const out = []; let cur = [], d = 0;
+  for (const t of ts) {
+    if (t.t === 'op' && '([{'.includes(t.v)) d++;
+    if (t.t === 'op' && ')]}'.includes(t.v)) d--;
+    if (d === 0 && isOp(t, ',')) { out.push(cur); cur = []; continue; }
+    cur.push(t);
+  }
+  if (cur.length || out.length) out.push(cur);
+  return out;
+}
+const isWholeCall = (ts, start) => isOp(ts[start], '(') && matchClose(ts, start) === ts.length - 1;
+// unisce i pezzi di un'espressione con spaziature leggibili
+function joinPieces(a) {
+  let s = '';
+  a.forEach((t, i) => {
+    const prev = a[i - 1];
+    let sep = ' ';
+    if (!prev || prev.s === '(' || prev.s === '[' || prev.unary) sep = '';
+    else if (t.s === ')' || t.s === ']' || t.s === ',') sep = '';
+    else if ((t.s === '(' || t.s === '[') && prev.k === 'v') sep = '';
+    if ((t.s === '-' || t.s === '+' || t.s === '!') && (!prev || prev.k === 'o')) t.unary = true;
+    s += sep + t.s;
+  });
+  return s;
+}
+// converte i token di un'espressione JavaScript nella sintassi di FlowLab
+function convJsExpr(ts) {
+  const out = [];
+  const MATH = { trunc: 'int', PI: '3.141592653589793', E: '2.718281828459045' };
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i];
+    if (t.t === 'num') { out.push({ s: t.v, k: 'v' }); continue; }
+    if (t.t === 'str') { out.push({ s: strLit(t.v), k: 'v' }); continue; }
+    if (t.t === 'tpl') { out.push({ s: convTemplate(t.v), k: 'v' }); continue; }
+    if (t.t === 'comment') continue;
+    if (t.t === 'id') {
+      if (t.v === 'Math' && isOp(ts[i + 1], '.') && isId(ts[i + 2])) { out.push({ s: MATH[ts[i + 2].v] || ts[i + 2].v, k: 'v' }); i += 2; continue; }
+      if ((t.v === 'parseInt' || t.v === 'parseFloat' || t.v === 'Number') && isOp(ts[i + 1], '(')) {
+        const close = matchClose(ts, i + 1);
+        if (close > 0) {
+          const first = splitArgs(ts.slice(i + 2, close))[0] || [];
+          out.push({ s: `${t.v === 'parseInt' ? 'int' : 'real'}(${convJsExpr(first)})`, k: 'v' });
+          i = close; continue;
+        }
+      }
+      out.push({ s: t.v, k: 'v' }); continue;
+    }
+    // operatori
+    if (t.v === '.' && isId(ts[i + 1], 'length')) {
+      // x.length / v[i].length / f(x).length → len(...)
+      let k = out.length - 1, depth = 0;
+      for (; k >= 0; k--) {
+        const s = out[k].s;
+        if (s === ')' || s === ']') depth++;
+        else if (s === '(' || s === '[') depth--;
+        if (depth === 0 && out[k].k === 'v' && s !== ')' && s !== ']') break;
+      }
+      const inner = out.splice(Math.max(k, 0));
+      out.push({ s: `len(${joinPieces(inner)})`, k: 'v' });
+      i++; continue;
+    }
+    const map = { '===': '==', '!==': '!=' };
+    const s = map[t.v] || t.v;
+    out.push({ s, k: s === ')' || s === ']' ? 'v' : 'o' });
+  }
+  return joinPieces(out)
+    // Math.floor(Math.random() * N) + A  →  random(A, A + N - 1)
+    .replace(/floor\(random\(\) \* (\d+)\) \+ (-?\d+)/g, (m, n, a) => `random(${a}, ${+a + +n - 1})`)
+    .replace(/floor\(random\(\) \* \((.+?) - (.+?) \+ 1\)\) \+ (\S+)/g, (m, b, a, a2) => a === a2 ? `random(${a}, ${b})` : m);
+}
+function convTemplate(parts) {
+  const pieces = [];
+  for (const pt of parts) {
+    if (pt.s !== undefined) { if (pt.s) pieces.push(strLit(pt.s)); continue; }
+    const e = convJsExpr(jsTokenize(pt.e));
+    pieces.push(/^[\w\[\]]+$/.test(e) ? e : `(${e})`);
+  }
+  if (!pieces.length) return '""';
+  if (!/^["']/.test(pieces[0])) pieces.unshift('""');
+  return pieces.join(' + ');
+}
+// tipo probabile di un'espressione, dati i tipi già noti
+function guessType(expr, known) {
+  try {
+    const t = inferType(parseExpr(expr), known);
+    return t === 'any' ? 'int' : t;
+  } catch (e) { return 'int'; }
+}
+const TYPE_WORD = { intero: 'int', reale: 'real', stringa: 'string', booleano: 'bool' };
+
+function importJS(src) {
+  const toks = jsTokenize(src);
+  const warnings = [];
+  const known = new Map();   // tipi già decisi (per indovinare quelli delle espressioni)
+  const hints = new Map();   // tipo dedotto dal primo uso, per le variabili dichiarate senza valore
+  const pending = [];        // blocchi Dichiara il cui tipo va ancora deciso
+  let name = null, freeVars = false, rigaMode = false;
+  let p = 0, lastLine = -1;
+
+  // intestazione del codice generato da FlowLab: titolo + istruzioni
+  if (toks[0] && toks[0].t === 'comment' && toks[1] && toks[1].t === 'comment' && /^Da eseguire/i.test(toks[1].v)) { name = toks[0].v; p = 2; }
+
+  const peek = () => toks[p];
+  const next = () => { const t = toks[p++]; if (t) lastLine = t.line; return t; };
+  const isNext = v => { const t = toks[p]; return !!t && (t.t === 'op' || t.t === 'id') && t.v === v; };
+  const eat = v => { if (isNext(v)) { next(); return true; } return false; };
+  const skipComments = () => { let k = p; while (toks[k] && toks[k].t === 'comment') k++; return k; };
+  const endsExpr = t => t.t !== 'op' || [')', ']', '++', '--'].includes(t.v);
+  const continuesExpr = t => t.t === 'op' && !['(', '[', '{', '}', '!', '++', '--', ';'].includes(t.v);
+  const rawText = ts => ts.map(t => t.t === 'str' ? strLit(t.v) : t.t === 'tpl' ? '`…`' : t.v).join(' ');
+  const noteKind = (target, kind) => {
+    const base = target.replace(/\[.*$/, '');
+    if (kind && kind !== 'any' && !hints.has(base)) hints.set(base, kind);
+  };
+  const noteValue = (target, value) => {
+    const base = target.replace(/\[.*$/, '');
+    if (!hints.has(base) && !known.has(base)) hints.set(base, guessType(value, known));
+  };
+  const unsupported = text => { warnings.push(text); return [{ type: 'comment', text: SUPPORTED_NOTE + text }]; };
+
+  // raccoglie i token di un'espressione fino a un separatore di primo livello (con l'a capo come in JavaScript)
+  function collect(stops, asi = true) {
+    const res = []; let depth = 0;
+    while (p < toks.length) {
+      const t = peek();
+      if (t.t === 'comment') { if (depth === 0 && asi && res.length) break; p++; continue; }
+      if (t.t === 'op') {
+        if (depth === 0 && stops.includes(t.v)) break;
+        if ('([{'.includes(t.v)) depth++;
+        else if (')]}'.includes(t.v)) { if (depth === 0) break; depth--; }
+      }
+      if (asi && depth === 0 && res.length && t.line > res[res.length - 1].line && endsExpr(res[res.length - 1]) && !continuesExpr(t)) break;
+      res.push(next());
+    }
+    return res;
+  }
+  // input: prompt(...), parseInt(prompt(...)), parseFloat(...), Number(...), leggi(...)
+  function inputPattern(ts) {
+    let kind = 'string', inner = ts;
+    if (isId(ts[0]) && ['parseInt', 'parseFloat', 'Number'].includes(ts[0].v) && isWholeCall(ts, 1)) {
+      kind = ts[0].v === 'parseInt' ? 'int' : 'real';
+      inner = splitArgs(ts.slice(2, -1))[0] || [];
+    }
+    if (isId(inner[0], 'leggi') && isWholeCall(inner, 1)) return { kind: 'any', msg: inner.slice(2, -1) };
+    if (isId(inner[0], 'prompt') && isWholeCall(inner, 1)) return { kind, msg: splitArgs(inner.slice(2, -1))[0] || [] };
+    return null;
+  }
+  function inputStmts(target, pat) {
+    const res = [];
+    if (pat.msg.length) {
+      const msg = convJsExpr(pat.msg);
+      if (msg !== strLit('Inserisci ' + target)) res.push({ type: 'output', expr: msg, newline: false });
+    }
+    res.push({ type: 'input', target });
+    noteKind(target, pat.kind);
+    return res;
+  }
+  function declOne(nm, init) {
+    if (!init) {
+      const d = { type: 'declare', vtype: null, vars: [{ name: nm, value: '' }] };
+      pending.push(d); return [d];
+    }
+    if (nm === 'riga' && init.length === 1 && init[0].t === 'str' && init[0].v === '') { rigaMode = true; return []; }
+    const pat = inputPattern(init);
+    if (pat) {
+      const d = { type: 'declare', vtype: null, vars: [{ name: nm, value: '' }] };
+      pending.push(d);
+      return [d, ...inputStmts(nm, pat)];
+    }
+    if (isId(init[0], 'new') && isId(init[1], 'Array') && isWholeCall(init, 2)) {
+      const d = { type: 'declare', vtype: null, vars: [{ name: `${nm}[${convJsExpr(init.slice(3, -1)) || '10'}]`, value: '' }] };
+      pending.push(d); return [d];
+    }
+    if (isOp(init[0], '[') && matchClose(init, 0) === init.length - 1) {
+      const elems = splitArgs(init.slice(1, -1)).filter(e => e.length).map(convJsExpr);
+      if (!elems.length) { warnings.push(`${nm} = []`); return [{ type: 'declare', vtype: 'int', vars: [{ name: `${nm}[100]`, value: '' }] }, { type: 'comment', text: `⚠ Vettore vuoto: ho scelto 100 elementi, correggi la dimensione` }]; }
+      const vt = guessType(elems[0], known);
+      known.set(nm, { t: vt, arr: true });
+      return [{ type: 'declare', vtype: vt, vars: [{ name: `${nm}[${elems.length}]`, value: '' }] },
+        ...elems.map((e, i) => ({ type: 'assign', target: `${nm}[${i}]`, expr: e }))];
+    }
+    const value = convJsExpr(init);
+    const vt = guessType(value, known);
+    known.set(nm, { t: vt });
+    return [{ type: 'declare', vtype: vt, vars: [{ name: nm, value }] }];
+  }
+  function declStmt() {
+    next();
+    const res = [];
+    for (;;) {
+      const t = next();
+      if (!isId(t)) { const rest = collect([';']); eat(';'); return [...res, ...unsupported(rawText([t, ...rest].filter(Boolean)))]; }
+      let init = null;
+      if (eat('=')) init = collect([',', ';']);
+      res.push(...declOne(t.v, init));
+      if (!eat(',')) break;
+    }
+    eat(';');
+    return res;
+  }
+  // istruzione espressione: assegnazione, ++/--, output
+  function exprTokens(ts) {
+    if (!ts.length) return [];
+    const last = ts[ts.length - 1];
+    if (ts.length >= 2 && (isOp(last, '++') || isOp(last, '--'))) {
+      const target = convJsExpr(ts.slice(0, -1));
+      noteValue(target, '1');
+      return [{ type: 'assign', target, expr: `${target} ${last.v[0]} 1` }];
+    }
+    if (isOp(ts[0], '++') || isOp(ts[0], '--')) {
+      const target = convJsExpr(ts.slice(1));
+      return [{ type: 'assign', target, expr: `${target} ${ts[0].v[0]} 1` }];
+    }
+    let ai = -1;
+    for (let k = 0, d = 0; k < ts.length; k++) {
+      const t = ts[k];
+      if (t.t === 'op' && '([{'.includes(t.v)) d++;
+      if (t.t === 'op' && ')]}'.includes(t.v)) d--;
+      if (d === 0 && t.t === 'op' && ['=', '+=', '-=', '*=', '/=', '%='].includes(t.v)) { ai = k; break; }
+    }
+    if (ai > 0) {
+      const target = convJsExpr(ts.slice(0, ai)), rhs = ts.slice(ai + 1), op = ts[ai].v;
+      if (rigaMode && target === 'riga') return op === '+=' ? [{ type: 'output', expr: convJsExpr(rhs), newline: false }] : [];
+      if (op === '=') { const pat = inputPattern(rhs); if (pat) return inputStmts(target, pat); }
+      let value = convJsExpr(rhs);
+      if (op !== '=') value = `${target} ${op[0]} ${/^[\w.\[\]"']+$/.test(value) ? value : `(${value})`}`;
+      noteValue(target, value);
+      return [{ type: 'assign', target, expr: value }];
+    }
+    // output
+    let args = null, newline = true;
+    if (isId(ts[0], 'console') && isOp(ts[1], '.') && isId(ts[2]) && isWholeCall(ts, 3)) args = ts.slice(4, -1);
+    else if ((isId(ts[0], 'alert') || isId(ts[0], 'print')) && isWholeCall(ts, 1)) args = ts.slice(2, -1);
+    else if (isId(ts[0], 'document') && isOp(ts[1], '.') && isId(ts[2], 'write') && isWholeCall(ts, 3)) { args = ts.slice(4, -1); newline = false; }
+    else if (isId(ts[0], 'document') && isOp(ts[1], '.') && isId(ts[2], 'writeln') && isWholeCall(ts, 3)) args = ts.slice(4, -1);
+    if (args) {
+      let parts = splitArgs(args).filter(a => a.length);
+      if (rigaMode && parts.length === 1 && isId(parts[0][0], 'riga')) {
+        if (parts[0].length === 1) return [];
+        if (isOp(parts[0][1], '+')) parts = [parts[0].slice(2)];
+      }
+      // toglie le parentesi esterne superflue: console.log((a + b)) → a + b
+      parts = parts.map(a => isOp(a[0], '(') && matchClose(a, 0) === a.length - 1 ? a.slice(1, -1) : a);
+      const exprs = parts.map(convJsExpr);
+      const expr = !exprs.length ? '""' : exprs.length === 1 ? exprs[0]
+        : exprs.map((e, i) => i === 0 && !/^["']/.test(e) ? `"" + ${/^[\w\[\]]+$/.test(e) ? e : `(${e})`}` : /^[\w\[\]"']+$/.test(e) ? e : `(${e})`).join(' + " " + ');
+      return [{ type: 'output', expr, newline }];
+    }
+    return unsupported(rawText(ts));
+  }
+  function exprStmt() {
+    const ts = collect([';']);
+    eat(';');
+    if (!ts.length) { const t = next(); return t ? unsupported(rawText([t])) : []; }
+    return exprTokens(ts);
+  }
+  function body() {
+    if (isNext('{')) { next(); const l = stmtList(true); eat('}'); return l; }
+    return statement();
+  }
+  function paren() {
+    eat('(');
+    const c = collect([')'], false);
+    eat(')');
+    return c;
+  }
+  function ifStmt() {
+    next();
+    const cond = convJsExpr(paren());
+    const yes = body();
+    let no = [];
+    const k = skipComments();
+    if (isId(toks[k], 'else')) {
+      p = k; next();
+      no = isNext('if') ? ifStmt() : body();
+    }
+    if (rigaMode && /^riga != ""$/.test(cond) && !no.length && !yes.length) return [];
+    return [{ type: 'if', cond, yes, no }];
+  }
+  function whileStmt() {
+    next();
+    const cond = convJsExpr(paren());
+    return [{ type: 'while', cond, body: body() }];
+  }
+  function doStmt() {
+    next();
+    const b = body();
+    p = skipComments();
+    if (!eat('while')) return [...b, ...unsupported('do senza while finale')];
+    const cond = convJsExpr(paren());
+    eat(';');
+    return [{ type: 'dowhile', cond, body: b }];
+  }
+  function stepOf(upd, v) {
+    const [a, b] = upd;
+    if (upd.length === 2 && isId(a, v) && isOp(b, '++')) return '1';
+    if (upd.length === 2 && isOp(a, '++') && isId(b, v)) return '1';
+    if (upd.length === 2 && isId(a, v) && isOp(b, '--')) return '-1';
+    if (upd.length === 2 && isOp(a, '--') && isId(b, v)) return '-1';
+    if (upd.length > 2 && isId(a, v) && (isOp(b, '+=') || isOp(b, '-='))) {
+      const e = convJsExpr(upd.slice(2));
+      return b.v === '+=' ? e : /^\d+(\.\d+)?$/.test(e) ? '-' + e : `-(${e})`;
+    }
+    if (upd.length > 4 && isId(a, v) && isOp(b, '=') && isId(upd[2], v) && (isOp(upd[3], '+') || isOp(upd[3], '-'))) {
+      const e = convJsExpr(upd.slice(4));
+      return upd[3].v === '+' ? e : /^\d+(\.\d+)?$/.test(e) ? '-' + e : `-(${e})`;
+    }
+    return null;
+  }
+  const shift = (expr, d) => {
+    if (/^-?\d+$/.test(expr)) return String(+expr + d);
+    const m = expr.match(d < 0 ? /^(.*) \+ 1$/ : /^(.*) - 1$/);
+    return m ? m[1] : `${expr} ${d < 0 ? '-' : '+'} 1`;
+  };
+  function forStmt() {
+    next(); eat('(');
+    const declared = eat('let') || eat('var') || eat('const');
+    const initT = collect([';'], false); eat(';');
+    const condT = collect([';'], false); eat(';');
+    const updT = collect([')'], false); eat(')');
+    const b = body();
+    const v = isId(initT[0]) && isOp(initT[1], '=') && splitArgs(initT).length === 1 ? initT[0].v : null;
+    if (v && isId(condT[0], v) && ['<', '<=', '>', '>='].includes(condT[1] && condT[1].v)) {
+      const step = stepOf(updT, v), op = condT[1].v;
+      if (step && (step.startsWith('-') ? op[0] === '>' : op[0] === '<')) {
+        let to = convJsExpr(condT.slice(2));
+        if (op === '<') to = shift(to, -1);
+        if (op === '>') to = shift(to, 1);
+        if (!known.has(v)) known.set(v, { t: 'int' });
+        return [{ type: 'for', var: v, from: convJsExpr(initT.slice(2)), to, step, body: b }];
+      }
+    }
+    // ciclo for non riconducibile al blocco For: diventa inizializzazione + While
+    const res = [];
+    if (initT.length) res.push(...(declared && isId(initT[0]) ? declOne(initT[0].v, isOp(initT[1], '=') ? initT.slice(2) : null) : exprTokens(initT)));
+    res.push({ type: 'while', cond: condT.length ? convJsExpr(condT) : 'true', body: [...b, ...exprTokens(updT)] });
+    return res;
+  }
+  function skipBalanced() { if (isNext('(') || isNext('{')) { const close = matchClose(toks, p); p = close < 0 ? toks.length : close + 1; } }
+  function funcStmt() {
+    next();
+    const fname = isId(peek()) ? next().v : '';
+    skipBalanced(); skipBalanced();
+    if (fname === 'leggi') return []; // funzione di supporto del codice generato da FlowLab
+    return unsupported(`la funzione ${fname}() (le funzioni non sono supportate)`);
+  }
+  function keywordStmt() {
+    const t = next();
+    const rest = [];
+    while (p < toks.length && !isNext(';') && !isNext('}') && !(toks[p].line > t.line && rest.length)) {
+      if (isNext('(') || isNext('{')) { const s = p; skipBalanced(); rest.push(...toks.slice(s, p)); } else rest.push(next());
+    }
+    eat(';');
+    return unsupported(rawText([t, ...rest]));
+  }
+  function statement() {
+    const t = peek();
+    if (!t) return [];
+    if (isOp(t, ';')) { next(); return []; }
+    if (isOp(t, '{')) { next(); const l = stmtList(true); eat('}'); return l; }
+    if (t.t === 'id') {
+      switch (t.v) {
+        case 'let': case 'var': case 'const': return declStmt();
+        case 'if': return ifStmt();
+        case 'while': return whileStmt();
+        case 'do': return doStmt();
+        case 'for': return forStmt();
+        case 'function': return funcStmt();
+        case 'break': case 'continue': case 'return': case 'switch': case 'try': case 'class': case 'throw': return keywordStmt();
+      }
+    }
+    return exprStmt();
+  }
+  function applyHint(list, produced, text) {
+    if (/senza Dichiara/i.test(text)) {
+      for (const s of produced) if (s.type === 'declare' && s.vars.every(v => !v.value)) { list.splice(list.indexOf(s), 1); pending.splice(pending.indexOf(s), 1); }
+      freeVars = true;
+      return;
+    }
+    const m = text.match(/^(?:vettore di\s+)?(intero|reale|stringa|booleano)\b/i);
+    if (m) for (const s of produced) if (s.type === 'declare') {
+      s.vtype = TYPE_WORD[m[1].toLowerCase()];
+      const i = pending.indexOf(s); if (i >= 0) pending.splice(i, 1);
+      for (const v of s.vars) known.set(v.name.replace(/\[.*$/, ''), { t: s.vtype, arr: v.name.includes('[') });
+    }
+  }
+  function stmtList(inBlock) {
+    const list = [];
+    let produced = [], producedLine = -1;
+    while (p < toks.length && !(inBlock && isNext('}'))) {
+      const t = peek();
+      if (t.t === 'comment') {
+        next();
+        // commento sulla stessa riga dell'istruzione: può indicare il tipo (// Intero) o la modalità senza Dichiara
+        if (t.line === producedLine) { if (produced.length) applyHint(list, produced, t.v); continue; }
+        if (t.v && !/^legge un valore/i.test(t.v)) list.push({ type: 'comment', text: t.v });
+        continue;
+      }
+      const before = p;
+      produced = statement();
+      producedLine = lastLine;
+      list.push(...produced);
+      if (p === before) next(); // sicurezza: non restare bloccati su un token
+    }
+    return list;
+  }
+
+  const main = stmtList(false);
+  for (const d of pending) {
+    const base = d.vars[0].name.replace(/\[.*$/, '');
+    d.vtype = hints.get(base) || 'int';
+  }
+  // JavaScript non ha tipi: una variabile Intero che poi riceve valori con la virgola (somma += x) diventa Reale
+  const baseOf = n => n.replace(/\[.*$/, '').trim();
+  const declOf = new Map();
+  walkAll(main, s => { if (s.type === 'declare') s.vars.forEach(v => declOf.set(baseOf(v.name), s)); });
+  for (let pass = 0; pass < 4; pass++) {
+    const vt = new Map();
+    walkAll(main, s => {
+      if (s.type === 'declare') s.vars.forEach(v => vt.set(baseOf(v.name), { t: s.vtype, arr: v.name.includes('[') }));
+      if (s.type === 'for' && !vt.has(s.var)) vt.set(s.var, { t: 'int', auto: true });
+    });
+    let changed = false;
+    walkAll(main, s => {
+      if (s.type !== 'assign') return;
+      const d = declOf.get(baseOf(s.target));
+      if (d && d.vtype === 'int' && guessType(s.expr, vt) === 'real') { d.vtype = 'real'; changed = true; }
+    });
+    if (!changed) break;
+  }
+  finishImport(main, warnings, () => { freeVars = true; }, freeVars);
+  return { name, freeVars: freeVars || main.freeVarsAuto, main, warnings };
+}
+
+// controlli finali comuni: variabili mai dichiarate, Dichiara vicini dello stesso tipo
+function finishImport(main, warnings, enableFree, free) {
+  const declared = new Set();
+  walkAll(main, s => {
+    if (s.type === 'declare') s.vars.forEach(v => declared.add(v.name.replace(/\[.*$/, '').trim()));
+    if (s.type === 'for') declared.add(s.var);
+  });
+  let undeclared = false;
+  walkAll(main, s => {
+    if ((s.type === 'assign' || s.type === 'input') && !declared.has(s.target.replace(/\[.*$/, '').trim())) undeclared = true;
+  });
+  if (undeclared && !free) {
+    enableFree();
+    main.freeVarsAuto = true;
+    warnings.push('variabili non dichiarate');
+  }
+  (function merge(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const a = list[i - 1], b = list[i];
+      if (a.type === 'declare' && b.type === 'declare' && a.vtype === b.vtype) { a.vars.push(...b.vars); list.splice(i, 1); }
+    }
+    list.forEach(s => CHILD_KEYS.forEach(k => s[k] && merge(s[k])));
+  })(main);
+}
+
+// pseudocodice in italiano (come quello della scheda Codice)
+function pseudoExpr(x) {
+  return x.trim().split(/("[^"]*"|'[^']*')/).map((seg, i) => i % 2 ? seg
+    : seg.replace(/\bMOD\b/gi, '%').replace(/\bDIV\b/gi, '/').replace(/<-/g, '←').replace(/(^|[^<>!=≤≥≠])=(?!=)/g, '$1==')).join('');
+}
+function importPseudo(src) {
+  const warnings = [];
+  const root = [];
+  const stack = [{ list: root, node: null, kind: 'root' }];
+  const cur = () => stack[stack.length - 1];
+  const add = s => cur().list.push(s);
+  const close = kind => {
+    if (cur().kind === kind) { stack.pop(); return; }
+    warnings.push(`FINE ${kind.toUpperCase()} senza apertura`);
+  };
+  const lines = src.split(/\r?\n/).map(l => l.trim());
+  const firstIdx = lines.findIndex(Boolean);
+  let name = null;
+  lines.forEach((l, idx) => {
+    if (!l) return;
+    let m;
+    if (idx === firstIdx && (m = l.match(/^\/\/\s*(.+)$/)) && /^INIZIO$/i.test(lines.slice(idx + 1).find(Boolean) || '')) { name = m[1]; return; }
+    if (/^(INIZIO|FINE)$/i.test(l)) return;
+    if ((m = l.match(/^(?:\/\/|#)\s?(.*)$/))) { add({ type: 'comment', text: m[1] }); return; }
+    if ((m = l.match(/^(INTERO|REALE|STRINGA|BOOLEANO)\s+(.+)$/i))) {
+      add({ type: 'declare', vtype: TYPE_WORD[m[1].toLowerCase()], vars: splitTop(m[2]).map(it => {
+        const mm = it.trim().match(/^(.+?)\s*(?:←|<-|:=|=)\s*(.+)$/);
+        return mm ? { name: mm[1].trim(), value: pseudoExpr(mm[2]) } : { name: it.trim(), value: '' };
+      }) });
+      return;
+    }
+    if ((m = l.match(/^LEGGI\s+(.+)$/i))) { splitTop(m[1]).forEach(t => add({ type: 'input', target: t.trim() })); return; }
+    if ((m = l.match(/^(?:SCRIVI|STAMPA)\s+(.+)$/i))) { add({ type: 'output', expr: pseudoExpr(m[1]), newline: true }); return; }
+    if ((m = l.match(/^SE\s+(.+?)\s+ALLORA$/i))) {
+      const s = { type: 'if', cond: pseudoExpr(m[1]), yes: [], no: [] };
+      add(s); stack.push({ list: s.yes, node: s, kind: 'se' }); return;
+    }
+    if (/^ALTRIMENTI$/i.test(l)) { if (cur().kind === 'se') cur().list = cur().node.no; else warnings.push(l); return; }
+    if (/^FINE\s*SE$/i.test(l)) { close('se'); return; }
+    if ((m = l.match(/^MENTRE\s+(.+?)\s+(?:ESEGUI|FAI)$/i))) {
+      const s = { type: 'while', cond: pseudoExpr(m[1]), body: [] };
+      add(s); stack.push({ list: s.body, node: s, kind: 'mentre' }); return;
+    }
+    if (/^FINE\s*MENTRE$/i.test(l)) { close('mentre'); return; }
+    if (/^(?:ESEGUI|FAI|RIPETI)$/i.test(l)) {
+      const s = { type: 'dowhile', cond: 'true', body: [] };
+      add(s); stack.push({ list: s.body, node: s, kind: 'ripeti' }); return;
+    }
+    if (cur().kind === 'ripeti' && (m = l.match(/^MENTRE\s+(.+)$/i))) { cur().node.cond = pseudoExpr(m[1]); stack.pop(); return; }
+    if (cur().kind === 'ripeti' && (m = l.match(/^FINCH[ÉE']?\s+(.+)$/i))) { cur().node.cond = `!(${pseudoExpr(m[1])})`; stack.pop(); return; }
+    if ((m = l.match(/^PER\s+([A-Za-z_]\w*)\s+DA\s+(.+?)\s+A\s+(.+?)(?:\s+PASSO\s+(.+?))?\s+(?:ESEGUI|FAI)$/i))) {
+      const s = { type: 'for', var: m[1], from: pseudoExpr(m[2]), to: pseudoExpr(m[3]), step: m[4] ? pseudoExpr(m[4]) : '1', body: [] };
+      add(s); stack.push({ list: s.body, node: s, kind: 'per' }); return;
+    }
+    if (/^FINE\s*PER$/i.test(l)) { close('per'); return; }
+    if ((m = l.match(/^(.+?)\s*(?:←|<-|:=)\s*(.+)$/)) || (m = l.match(/^([A-Za-z_]\w*(?:\[[^\]]*\])?)\s*=\s*(.+)$/))) {
+      add({ type: 'assign', target: m[1].trim(), expr: pseudoExpr(m[2]) }); return;
+    }
+    warnings.push(l);
+    add({ type: 'comment', text: SUPPORTED_NOTE + l });
+  });
+  if (stack.length > 1) warnings.push('blocchi non chiusi');
+  let free = false;
+  finishImport(root, warnings, () => { free = true; }, false);
+  return { name, freeVars: free, main: root, warnings };
+}
+function detectLang(src) {
+  const t = src.trim();
+  if (/^\{[\s\S]*"main"/.test(t)) return 'json';
+  const ps = (t.match(/^\s*(INIZIO|FINE|LEGGI|SCRIVI|SE\b.*\bALLORA|MENTRE\b|PER\b.*\bDA\b|INTERO|REALE|STRINGA|BOOLEANO|ALTRIMENTI)\b/gim) || []).length + (t.match(/←/g) || []).length;
+  const js = (t.match(/;|\{|\}|console\.log|prompt\s*\(|\blet\b|\bvar\b|\bconst\b/g) || []).length;
+  return ps > js ? 'ps' : 'js';
+}
+
+const dlgImport = $('#dlgImport');
+$('#importIcon').innerHTML = icon('import').replace('<svg', '<svg class="mini" style="width:30px;height:30px;color:var(--accent)"');
+$('#btnImport').addEventListener('click', () => {
+  $('#importErr').textContent = '';
+  dlgImport.showModal();
+  $('#importText').focus();
+});
+$('#importCancel').addEventListener('click', () => dlgImport.close());
+$('#importText').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); $('#importForm').requestSubmit(); }
+  if (e.key === 'Tab' && !e.shiftKey) { // il tasto Tab inserisce un rientro invece di cambiare campo
+    e.preventDefault();
+    const ta = e.target, s = ta.selectionStart;
+    ta.setRangeText('    ', s, ta.selectionEnd, 'end');
+  }
+});
+$('#importForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const text = $('#importText').value;
+  const err = $('#importErr');
+  if (!text.trim()) { err.textContent = 'Incolla prima il codice nella casella.'; return; }
+  const chosen = $('#importLang').value, lang = chosen === 'auto' ? detectLang(text) : chosen;
+  try {
+    if (lang === 'json') {
+      const data = JSON.parse(text);
+      if (!data || !Array.isArray(data.main)) throw new Error('formato');
+      dlgImport.close();
+      loadProgram(mkProgram(String(data.name || 'Programma importato'), data.main, data.freeVars, data.notes), 'Sorgente importato');
+      if (prog.notes.trim()) showTab('notes');
+      return;
+    }
+    const res = lang === 'ps' ? importPseudo(text) : importJS(text);
+    if (!res.main.length) { err.textContent = 'Non ho trovato istruzioni da trasformare in blocchi.'; return; }
+    dlgImport.close();
+    const p = mkProgram(res.name || prog.name || 'Programma importato', res.main, res.freeVars, prog.notes);
+    // da controllare: righe non convertite (⚠) e blocchi con espressioni non valide (in rosso)
+    let check = 0;
+    walkAll(p.main, s => { if ((s.type === 'comment' && s.text.startsWith(SUPPORTED_NOTE)) || validateStmt(s)) check++; });
+    const extra = p.freeVars && !prog.freeVars && res.main.freeVarsAuto ? ' · attivato "Usa senza Dichiara" perché alcune variabili non sono dichiarate' : '';
+    loadProgram(p, (check ? `Diagramma creato: ${check} ${check === 1 ? 'blocco da controllare' : 'blocchi da controllare'} (con ⚠ o in rosso)` : 'Diagramma creato dal codice') + extra);
+  } catch (er) {
+    err.textContent = lang === 'json' ? 'Questo testo non è un sorgente FlowLab valido.' : 'Non sono riuscito a leggere il codice: ' + er.message;
+  }
+});
+
 $('#btnSave').addEventListener('click', saveFile);
 $('#btnOpen').addEventListener('click', () => $('#fileInput').click());
 $('#fileInput').addEventListener('change', e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
