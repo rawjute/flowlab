@@ -2509,8 +2509,7 @@ async function openFile(file) {
   try {
     const text = isPng ? sourceFromPng(await file.arrayBuffer()) : isSvg ? sourceFromSvg(await file.text()) : await file.text();
     if (!text) { toast('Questa immagine non contiene un diagramma FlowLab: va scaricata da FlowLab con "Scarica"'); return; }
-    const data = JSON.parse(text);
-    if (!data || !Array.isArray(data.main)) throw new Error('formato');
+    const data = parseFlowlabSource(text);
     const name = String(data.name || file.name.replace(/\.(flowlab|json|png|svg)$/i, ''));
     loadProgram(mkProgram(name, data.main, data.freeVars, data.notes), `Aperto "${name}"`);
     if (prog.notes.trim()) showTab('notes'); // c'è una traccia: la mostra subito
@@ -3119,9 +3118,38 @@ function importPseudo(src) {
   finishImport(root, warnings, () => { free = true; }, false);
   return { name, freeVars: free, main: root, warnings };
 }
+/* Legge il sorgente FlowLab (JSON) anche quando è passato da Moodle, Word, e-mail…, che spesso lo alterano:
+   HTML attorno (<p>, <br>, &quot;), spazi "speciali" non validi in JSON, virgolette tipografiche “ ”, testo prima o dopo. */
+function cleanSourceText(text) {
+  let t = String(text).replace(/[﻿​-‍⁠]/g, '');
+  if (/<\/?(p|br|div|span|pre|code)\b|&(quot|amp|nbsp|lt|gt|#\d+);/i.test(t)) {
+    const doc = new DOMParser().parseFromString(t.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|pre)>/gi, '\n'), 'text/html');
+    t = doc.body.textContent;
+  }
+  t = t.replace(/[  -   　]/g, ' ');
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  return a >= 0 && b > a ? t.slice(a, b + 1) : t.trim();
+}
+const looksLikeSource = text => /["“”„]main["“”]\s*:/.test(text) && /["“”„]format["“”]\s*:\s*["“”„]flowlab/.test(text);
+function parseFlowlabSource(text) {
+  const t = cleanSourceText(text);
+  let data;
+  // virgolette tipografiche messe dall'editor al posto di quelle dritte: prima solo quelle "di struttura"
+  // (attorno a nomi e valori), così restano intatte le “virgolette” scritte davvero nei testi; poi tutte
+  const attempts = [
+    t,
+    t.replace(/\\[“”„]/g, '\\"').replace(/([{\[,:]\s*)[“”„]/g, '$1"').replace(/[“”](\s*[:,}\]])/g, '"$1'),
+    t.replace(/[“”„″]/g, '"').replace(/[‘’]/g, "'")
+  ];
+  let err;
+  for (const a of attempts) { try { data = JSON.parse(a); break; } catch (e) { err = e; } }
+  if (data === undefined) throw err;
+  if (!data || !Array.isArray(data.main)) throw new Error('formato');
+  return data;
+}
 function detectLang(src) {
   const t = src.trim();
-  if (/^\{[\s\S]*"main"/.test(t)) return 'json';
+  if (/^\{[\s\S]*"main"/.test(t) || looksLikeSource(cleanSourceText(src))) return 'json';
   const ps = (t.match(/^\s*(INIZIO|FINE|LEGGI|SCRIVI|SE\b.*\bALLORA|MENTRE\b|PER\b.*\bDA\b|INTERO|REALE|STRINGA|BOOLEANO|ALTRIMENTI)\b/gim) || []).length + (t.match(/←/g) || []).length;
   const js = (t.match(/;|\{|\}|console\.log|prompt\s*\(|\blet\b|\bvar\b|\bconst\b/g) || []).length;
   return ps > js ? 'ps' : 'js';
@@ -3151,8 +3179,7 @@ $('#importForm').addEventListener('submit', e => {
   const chosen = $('#importLang').value, lang = chosen === 'auto' ? detectLang(text) : chosen;
   try {
     if (lang === 'json') {
-      const data = JSON.parse(text);
-      if (!data || !Array.isArray(data.main)) throw new Error('formato');
+      const data = parseFlowlabSource(text);
       dlgImport.close();
       loadProgram(mkProgram(String(data.name || 'Programma importato'), data.main, data.freeVars, data.notes), 'Sorgente importato');
       if (prog.notes.trim()) showTab('notes');
