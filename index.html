@@ -1101,7 +1101,7 @@ function layoutProgram(program, opt) {
     };
   }
   function lay(s) {
-    const err = I ? validateStmt(s) : null;
+    const err = null; // nessuna segnalazione delle espressioni scritte male nel diagramma
     switch (s.type) {
       case 'if': return layIf(s, err);
       case 'while': case 'for': return layWhile(s, err);
@@ -1989,7 +1989,7 @@ function fieldHTML(f) {
 }
 function checkField(f, v) {
   if (!v.trim()) return f.optional ? '' : (f.type === 'textarea' ? 'Scrivi il testo del commento' : 'Questo campo è obbligatorio');
-  try { if (f.check) f.check(v.trim()); return ''; } catch (e) { return e.message; }
+  return ''; // le espressioni non vengono controllate mentre si scrive: eventuali errori emergono eseguendo
 }
 function showFieldErr(k, msg) {
   const el = editForm.querySelector(`[data-err="${k}"]`); if (el) el.textContent = msg;
@@ -2000,15 +2000,11 @@ function showFieldErr(k, msg) {
 const varRowEls = () => [...editForm.querySelectorAll('#varRows .vrow')];
 function checkVarRow(row) {
   const name = row.querySelector('.vname'), val = row.querySelector('.vval');
-  let nameErr = '', valErr = '';
-  if (name.value.trim() || val.value.trim()) {
-    try { parseDeclVar({ name: name.value, value: '' }); } catch (e) { nameErr = e.message; }
-    if (!nameErr) try { parseDeclVar({ name: name.value, value: val.value }); } catch (e) { valErr = e.message; }
-  }
-  row.querySelector('.err').textContent = nameErr || valErr;
-  name.classList.toggle('bad', !!nameErr);
-  val.classList.toggle('bad', !!valErr);
-  return nameErr || valErr;
+  // unico controllo: un valore iniziale senza il nome della variabile
+  const msg = !name.value.trim() && val.value.trim() ? 'Manca il nome della variabile' : '';
+  row.querySelector('.err').textContent = msg;
+  name.classList.toggle('bad', !!msg);
+  return msg;
 }
 function addVarRow(v = { name: '', value: '' }, focus = false) {
   const row = document.createElement('div');
@@ -2043,7 +2039,7 @@ function openEditor(stmt, isNew, target) {
   $('#varlist').innerHTML = [...varTypes(prog).keys()].map(n => `<option value="${esc(n)}">`).join('');
   for (const f of flatFields(spec)) {
     if (f.type === 'vars') {
-      stmt.vars.forEach(v => { const r = addVarRow(v); if (!isNew) checkVarRow(r); });
+      stmt.vars.forEach(v => addVarRow(v));
       $('#addVar').addEventListener('click', () => addVarRow({ name: '', value: '' }, true));
       continue;
     }
@@ -2051,8 +2047,7 @@ function openEditor(stmt, isNew, target) {
     if (f.type === 'checkbox') el.checked = stmt[f.k] !== false;
     else el.value = stmt[f.k] != null ? stmt[f.k] : '';
     if (!f.type || f.type === 'textarea') {
-      el.addEventListener('input', () => showFieldErr(f.k, checkField(f, el.value)));
-      if (!isNew) showFieldErr(f.k, checkField(f, el.value));
+      el.addEventListener('input', () => showFieldErr(f.k, ''));
     }
   }
   dlgEdit.showModal();
@@ -2075,14 +2070,7 @@ editForm.addEventListener('submit', e => {
     if (f.type === 'vars') {
       // le righe lasciate vuote vengono ignorate
       const rows = varRowEls().filter(r => r.querySelector('.vname').value.trim() || r.querySelector('.vval').value.trim());
-      const seen = new Set();
-      for (const r of rows) {
-        let msg = checkVarRow(r);
-        const name = r.querySelector('.vname').value.trim().replace(/\s*\[.*$/, '');
-        if (!msg && seen.has(name)) { msg = `La variabile '${name}' compare due volte`; r.querySelector('.err').textContent = msg; }
-        seen.add(name);
-        if (msg && !firstBad) firstBad = r.querySelector('.vname');
-      }
+      for (const r of rows) if (checkVarRow(r) && !firstBad) firstBad = r.querySelector('.vname');
       if (!rows.length) {
         const r = varRowEls()[0];
         r.querySelector('.err').textContent = 'Scrivi il nome di almeno una variabile';
@@ -3191,9 +3179,9 @@ $('#importForm').addEventListener('submit', e => {
     const p = mkProgram(res.name || prog.name || 'Programma importato', res.main, res.freeVars, prog.notes);
     // da controllare: righe non convertite (⚠) e blocchi con espressioni non valide (in rosso)
     let check = 0;
-    walkAll(p.main, s => { if ((s.type === 'comment' && s.text.startsWith(SUPPORTED_NOTE)) || validateStmt(s)) check++; });
+    walkAll(p.main, s => { if ((s.type === 'comment' && s.text.startsWith(SUPPORTED_NOTE))) check++; });
     const extra = p.freeVars && !prog.freeVars && res.main.freeVarsAuto ? ' · attivato "Usa senza Dichiara" perché alcune variabili non sono dichiarate' : '';
-    loadProgram(p, (check ? `Diagramma creato: ${check} ${check === 1 ? 'blocco da controllare' : 'blocchi da controllare'} (con ⚠ o in rosso)` : 'Diagramma creato dal codice') + extra);
+    loadProgram(p, (check ? `Diagramma creato: ${check} ${check === 1 ? 'blocco da controllare' : 'blocchi da controllare'} (segnati con ⚠)` : 'Diagramma creato dal codice') + extra);
   } catch (er) {
     err.textContent = lang === 'json' ? 'Questo testo non è un sorgente FlowLab valido.' : 'Non sono riuscito a leggere il codice: ' + er.message;
   }
