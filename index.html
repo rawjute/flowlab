@@ -77,8 +77,6 @@ main{flex:1;display:flex;min-height:0}
 .zoombar{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 .zoombar .btn{border-color:transparent;min-width:32px}
 .zoombar #zLabel{min-width:56px;font-variant-numeric:tabular-nums}
-.hint{position:absolute;left:0;top:0;pointer-events:none;background:var(--text);color:#fff;padding:7px 11px;border-radius:8px;font-size:13px;white-space:nowrap;display:none;box-shadow:var(--shadow)}
-.hint::before{content:"";position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:0;border-right-color:var(--text)}
 .selbar{position:absolute;left:0;top:0;display:none;gap:2px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;box-shadow:var(--shadow);z-index:15}
 .selbar button{display:inline-flex;align-items:center;gap:5px;border:0;background:none;border-radius:7px;padding:5px 8px;cursor:pointer;font-size:13px}
 .selbar button:hover{background:#f2f4f9}
@@ -267,7 +265,6 @@ body.side-collapsed .sideopen{display:inline-flex}
 <main>
   <section id="canvasWrap">
     <svg id="svg" xmlns="http://www.w3.org/2000/svg" aria-label="Diagramma di flusso"><g id="viewport"></g></svg>
-    <div id="emptyHint" class="hint">Clicca su <b>+</b> per aggiungere il primo blocco</div>
     <div class="zoombar">
       <button class="btn icon" id="zOut" title="Riduci (Ctrl + rotellina)">−</button>
       <button class="btn" id="zLabel" title="Torna al 100%">100%</button>
@@ -1549,7 +1546,7 @@ try {
 
 /* ---------- elementi DOM ---------- */
 const svg = $('#svg'), vp = $('#viewport'), wrap = $('#canvasWrap');
-const selbar = $('#selbar'), palette = $('#palette'), hint = $('#emptyHint');
+const selbar = $('#selbar'), palette = $('#palette');
 const btnRun = $('#btnRun'), btnStep = $('#btnStep'), btnStop = $('#btnStop');
 document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = icon(el.dataset.icon); });
 
@@ -1753,11 +1750,6 @@ function positionOverlays() {
     x = clamp(x, 6, Math.max(6, wr.width - bw - 6));
     selbar.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   } else selbar.style.display = 'none';
-  if (!prog.main.length && plusEls[0]) {
-    const r = plusEls[0].getBoundingClientRect();
-    hint.style.display = 'block';
-    hint.style.transform = `translate(${Math.round(r.right - wr.left + 12)}px,${Math.round(r.top + r.height / 2 - wr.top - hint.offsetHeight / 2)}px)`;
-  } else hint.style.display = 'none';
 }
 
 /* =====================================================================
